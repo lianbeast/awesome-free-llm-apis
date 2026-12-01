@@ -14,9 +14,11 @@ const MONTHLY_VIEWS = '250,000+';
 
 const SPONSORS = [
 	{name: 'Okapi', url: 'https://okapi.bot/go/awesome-free-llm-apis', tier: 'sponsor', tagline: 'Free API watcher. No more breaking changes.', logoLight: 'media/okapi-logo-light.svg', logoDark: 'media/okapi-logo-dark.svg'},
+	{name: 'Weflayr', url: 'https://weflayr.com/?utm_source=github&utm_medium=awesome-free-llm-apis&utm_campaign=listing', tier: 'sponsor', tagline: 'The next-generation AI Gateway.', logoLight: 'media/weflayr-logo-light.svg', logoDark: 'media/weflayr-logo-dark.svg'},
+	{name: 'CodingPass', url: 'https://codingpass.ai', tier: 'sponsor', tagline: 'One subscription for every coding agent.', logoLight: 'media/codingpass-logo-light.svg', logoDark: 'media/codingpass-logo-dark.svg'},
 ];
 
-const LOGO_WIDTH = {gold: 280, sponsor: 140};
+const LOGO_WIDTH = {gold: 280, sponsor: 180};
 
 function sponsorLogo({name, url, logoLight, logoDark}, width) {
 	return `\t<a href="${url}">
@@ -47,7 +49,12 @@ function sponsorsSection() {
 
 	const sections = [`<h3 align="center">Gold sponsors</h3>\n\n${goldBlocks.join('\n\n')}`];
 	if (sponsors.length > 0) {
-		sections.push(`<h3 align="center">Sponsors</h3>\n\n${sponsors.map(s => sponsorBlock(s, LOGO_WIDTH.sponsor)).join('\n\n')}`);
+		const cells = sponsors.map(s => {
+			const logo = sponsorLogo(s, s.width || LOGO_WIDTH.sponsor).replace(/^\t/gm, '\t\t\t');
+			const tagline = s.tagline ? `\n\t\t\t<br>\n\t\t\t<sub>${s.tagline}</sub>` : '';
+			return `\t\t<td align="center" width="300">\n${logo}${tagline}\n\t\t</td>`;
+		}).join('\n');
+		sections.push(`<h3 align="center">Sponsors</h3>\n\n<table align="center">\n\t<tr>\n${cells}\n\t</tr>\n</table>`);
 	}
 
 	sections.push(`<p align="center"><sub>${MONTHLY_VIEWS} views a month from developers · <a href="${SPONSORS_PAGE}">Become a sponsor</a></sub></p>`);
