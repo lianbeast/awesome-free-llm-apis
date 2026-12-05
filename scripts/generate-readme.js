@@ -10,7 +10,11 @@ const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'data.json'), 'utf8'));
 
 const SPONSORS_PAGE = 'https://opencollective.com/awesome-free-llm-apis';
 // GitHub traffic stats only cover 14 days: refresh this figure once a month.
-const MONTHLY_VIEWS = '250,000+';
+const MONTHLY_VIEWS = '200,000';
+
+// Sponsor and provider links go through go.manifest.build, which counts the
+// click and then redirects to `url`. links.json lists every redirect.
+const CLICK_COUNTER = 'https://go.manifest.build';
 
 // `until` is the last day of the paid term: remove the entry after that date.
 const SPONSORS = [
@@ -32,8 +36,12 @@ const GOLD_SLOT = {
 	logoDark: 'media/sponsor-slot-dark.svg',
 };
 
-function sponsorLogo({name, url, logoLight, logoDark}, width) {
-	return `\t<a href="${url}">
+const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function sponsorLogo({name, url, logoLight, logoDark, tier}, width) {
+	// The open slot has no tier: it links straight to the sponsors page.
+	const href = tier ? `${CLICK_COUNTER}/${slug(name)}` : url;
+	return `\t<a href="${href}">
 \t\t<picture>
 \t\t\t<source media="(prefers-color-scheme: dark)" srcset="${logoDark}">
 \t\t\t<img src="${logoLight}" width="${width}" alt="${name}">
@@ -136,7 +144,7 @@ function buildProviderSection(provider) {
 		? `${provider.description} [^${provider.footnoteRef}]`
 		: provider.description;
 	const parts = [
-		`### [${provider.name}](${provider.url}) ${provider.flag}`,
+		`### [${provider.name}](${CLICK_COUNTER}/${slug(provider.name)}) ${provider.flag}`,
 		'',
 		desc,
 	];
@@ -206,4 +214,15 @@ const parts = [
 
 const output = parts.join('\n');
 fs.writeFileSync(path.join(ROOT, 'README.md'), output);
+
+const links = {};
+const addLink = (name, kind, url) => {
+	if (links[slug(name)]) {
+		throw new Error(`Two links share the name "${slug(name)}": rename one of them.`);
+	}
+	links[slug(name)] = {kind, url};
+};
+SPONSORS.forEach(s => addLink(s.name, 'sponsor', s.url));
+data.providers.forEach(p => addLink(p.name, 'provider', p.url));
+fs.writeFileSync(path.join(ROOT, 'links.json'), JSON.stringify(links, null, '\t') + '\n');
 console.log('README.md generated successfully.');
