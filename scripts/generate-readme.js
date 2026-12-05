@@ -17,6 +17,9 @@ const MONTHLY_VIEWS = '200,000';
 const CLICK_COUNTER = 'https://go.manifest.build';
 
 // `until` is the last day of the paid term: remove the entry after that date.
+// Tiers: `diamond` (one model or inference provider at a time), `gold` (4
+// places) and `sponsor`. A diamond entry also takes `offer: {text, url}`: the
+// Sponsored line shown above the list, which links to its offer on Manifest.
 const SPONSORS = [
 	{name: 'Byteful', url: 'https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=awesome_free_llm_apis_github_sponsorship', tier: 'gold', until: '2027-06-04', tagline: 'Byteful supplies ethical residential, mobile, ISP, and datacenter proxies, plus scraping and AI automation tools. Use code AWESOMELLM10: 10% off residential proxies.', logoLight: 'media/byteful-logo.svg', logoDark: 'media/byteful-logo.svg'},
 	{name: 'Okapi', url: 'https://okapi.bot/go/awesome-free-llm-apis', tier: 'sponsor', logoLight: 'media/okapi-logo-light.svg', logoDark: 'media/okapi-logo-dark.svg'},
@@ -24,19 +27,31 @@ const SPONSORS = [
 	{name: 'CodingPass', url: 'https://codingpass.ai', tier: 'sponsor', logoLight: 'media/codingpass-logo-light.svg', logoDark: 'media/codingpass-logo-dark.svg'},
 ];
 
-// Logo boxes: 224x62 for gold, 180x50 for sponsors.
-const LOGO_WIDTH = {gold: 224, sponsor: 180};
-const CELL_WIDTH = {gold: 400, sponsor: 300};
+// Logo boxes: 224x62 for diamond and gold, 180x50 for sponsors.
+const LOGO_WIDTH = {diamond: 224, gold: 224, sponsor: 180};
+const CELL_WIDTH = {diamond: 400, gold: 400, sponsor: 300};
 
-// The open gold slot always sits next to the gold sponsors.
+const DIAMOND_PLACES = 1;
+const GOLD_PLACES = 4;
+
+// Open slots sit next to the sponsors of their tier while a place is free.
+// Each one links to its tier on Open Collective.
+const DIAMOND_SLOT = {
+	name: 'Your logo here',
+	url: `${SPONSORS_PAGE}/contribute/diamond-108339`,
+	logoLight: 'media/diamond-slot-light.svg',
+	logoDark: 'media/diamond-slot-dark.svg',
+};
+
 const GOLD_SLOT = {
 	name: 'Your logo here',
-	url: SPONSORS_PAGE,
+	url: `${SPONSORS_PAGE}/contribute/gold-sponsor-107646`,
 	logoLight: 'media/sponsor-slot-light.svg',
 	logoDark: 'media/sponsor-slot-dark.svg',
 };
 
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const offerSlug = name => `${slug(name)}-offer`;
 
 function sponsorLogo({name, url, logoLight, logoDark, tier}, width) {
 	// The open slot has no tier: it links straight to the sponsors page.
@@ -70,21 +85,37 @@ function sponsorTable(sponsors, tier, columns = sponsors.length) {
 
 const GOLD_COLUMNS = 2;
 
+const diamond = SPONSORS.filter(s => s.tier === 'diamond');
+const gold = SPONSORS.filter(s => s.tier === 'gold');
+if (diamond.length > DIAMOND_PLACES) {
+	throw new Error(`Only ${DIAMOND_PLACES} diamond sponsor at a time.`);
+}
+if (gold.length > GOLD_PLACES) {
+	throw new Error(`Only ${GOLD_PLACES} gold sponsors at a time.`);
+}
+diamond.forEach(s => {
+	if (!s.offer || !s.offer.text || !s.offer.url) {
+		throw new Error(`${s.name} is a diamond sponsor: give it an offer with a text and a url.`);
+	}
+});
+
 function sponsorsSection() {
-	const gold = SPONSORS.filter(s => s.tier === 'gold');
 	const sponsors = SPONSORS.filter(s => s.tier === 'sponsor');
 
-	// Gold sponsors sit two per row. One open slot follows them, and empty
-	// cells (null) fill the rest of the last row.
-	const goldCells = [...gold, GOLD_SLOT];
+	// Gold sponsors sit two per row. One open slot follows them while a place
+	// is free, and empty cells (null) fill the rest of the last row.
+	const goldCells = gold.length < GOLD_PLACES ? [...gold, GOLD_SLOT] : [...gold];
 	while (goldCells.length % GOLD_COLUMNS !== 0) {
 		goldCells.push(null);
 	}
 
 	const sections = [
 		'<p align="center">This list stays free and up to date thanks to these wonderful sponsors.</p>',
-		`<h3 align="center">Gold sponsors</h3>\n\n${sponsorTable(goldCells, 'gold', GOLD_COLUMNS)}`,
 	];
+	// The diamond row holds the diamond sponsor, or its open slot.
+	const diamondCells = diamond.length > 0 ? diamond : [DIAMOND_SLOT];
+	sections.push(`<h3 align="center">Diamond sponsor</h3>\n\n${sponsorTable(diamondCells, 'diamond')}`);
+	sections.push(`<h3 align="center">Gold sponsors</h3>\n\n${sponsorTable(goldCells, 'gold', GOLD_COLUMNS)}`);
 	if (sponsors.length > 0) {
 		sections.push(`<h3 align="center">Sponsors</h3>\n\n${sponsorTable(sponsors, 'sponsor')}`);
 	}
@@ -92,6 +123,13 @@ function sponsorsSection() {
 	sections.push(`<p align="center"><sub>${MONTHLY_VIEWS} views a month from developers · <a href="${SPONSORS_PAGE}">Become a sponsor</a></sub></p>`);
 
 	return sections.join('\n\n');
+}
+
+// The diamond sponsor's offer, shown above the list.
+function sponsoredLine() {
+	return diamond
+		.map(s => `\n\n<p align="center"><b>Sponsored</b> · <a href="${CLICK_COUNTER}/${offerSlug(s.name)}">${s.offer.text}</a></p>`)
+		.join('');
 }
 
 const HEADER = `<h1 align="center">
@@ -116,7 +154,7 @@ const HEADER = `<h1 align="center">
 
 ${sponsorsSection()}
 
-<hr>`;
+<hr>${sponsoredLine()}`;
 
 function alignTable(header, rows) {
 	const widths = header.map((cell, i) => {
@@ -223,6 +261,7 @@ const addLink = (name, kind, url) => {
 	links[slug(name)] = {kind, url};
 };
 SPONSORS.forEach(s => addLink(s.name, 'sponsor', s.url));
+diamond.forEach(s => addLink(offerSlug(s.name), 'sponsor', s.offer.url));
 data.providers.forEach(p => addLink(p.name, 'provider', p.url));
 fs.writeFileSync(path.join(ROOT, 'links.json'), JSON.stringify(links, null, '\t') + '\n');
 console.log('README.md generated successfully.');
