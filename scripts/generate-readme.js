@@ -16,16 +16,21 @@ const MONTHLY_VIEWS = '200,000';
 // click and then redirects to `url`. links.json lists every redirect.
 const CLICK_COUNTER = 'https://go.manifest.build';
 
-// `until` is the last day of the paid term: remove the entry after that date.
-// Tiers: `diamond` (one model or inference provider at a time), `gold` (4
-// places) and `sponsor`. A diamond entry also takes `offer: {text, url}`: the
-// Sponsored line shown above the list, which links to its offer on Manifest.
-const SPONSORS = [
-	{name: 'Byteful', url: 'https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=awesome_free_llm_apis_github_sponsorship', tier: 'gold', until: '2027-06-04', tagline: 'Byteful supplies ethical residential, mobile, ISP, and datacenter proxies, plus scraping and AI automation tools. Use code AWESOMELLM10: 10% off residential proxies.', logoLight: 'media/byteful-logo.svg', logoDark: 'media/byteful-logo.svg'},
-	{name: 'Okapi', url: 'https://okapi.bot/go/awesome-free-llm-apis', tier: 'sponsor', logoLight: 'media/okapi-logo-light.svg', logoDark: 'media/okapi-logo-dark.svg'},
-	{name: 'Weflayr', url: 'https://weflayr.com/?utm_source=github&utm_medium=awesome-free-llm-apis&utm_campaign=listing', tier: 'sponsor', logoLight: 'media/weflayr-logo-light.svg', logoDark: 'media/weflayr-logo-dark.svg'},
-	{name: 'CodingPass', url: 'https://codingpass.ai', tier: 'sponsor', logoLight: 'media/codingpass-logo-light.svg', logoDark: 'media/codingpass-logo-dark.svg'},
-];
+// sponsors.json lists the sponsors. Tiers: `diamond` (one model or inference
+// provider at a time), `gold` (4 places) and `sponsor`. A diamond entry also
+// takes `offer: {text, url}`: the Sponsored line shown above the list, which
+// links to its offer on Manifest. `link` sets the name used in the
+// go.manifest.build address when it differs from the sponsor name.
+// Each entry says how its term ends, read by scripts/check-sponsors.js:
+// `collective` (its account on Open Collective), `until` (the last paid day)
+// or `manual: true` (never removed by the check).
+const SPONSORS = JSON.parse(fs.readFileSync(path.join(ROOT, 'sponsors.json'), 'utf8'));
+SPONSORS.forEach(s => {
+	const terms = ['collective', 'until', 'manual'].filter(k => s[k]);
+	if (terms.length !== 1) {
+		throw new Error(`${s.name}: set exactly one of collective, until or manual in sponsors.json.`);
+	}
+});
 
 // Logo boxes: 224x62 for diamond and gold, 180x50 for sponsors.
 const LOGO_WIDTH = {diamond: 224, gold: 224, sponsor: 180};
@@ -53,9 +58,9 @@ const GOLD_SLOT = {
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const offerSlug = name => `${slug(name)}-offer`;
 
-function sponsorLogo({name, url, logoLight, logoDark, tier}, width) {
+function sponsorLogo({name, link, url, logoLight, logoDark, tier}, width) {
 	// The open slot has no tier: it links straight to the sponsors page.
-	const href = tier ? `${CLICK_COUNTER}/${slug(name)}` : url;
+	const href = tier ? `${CLICK_COUNTER}/${slug(link || name)}` : url;
 	return `\t<a href="${href}">
 \t\t<picture>
 \t\t\t<source media="(prefers-color-scheme: dark)" srcset="${logoDark}">
@@ -260,7 +265,7 @@ const addLink = (name, kind, url) => {
 	}
 	links[slug(name)] = {kind, url};
 };
-SPONSORS.forEach(s => addLink(s.name, 'sponsor', s.url));
+SPONSORS.forEach(s => addLink(s.link || s.name, 'sponsor', s.url));
 diamond.forEach(s => addLink(offerSlug(s.name), 'sponsor', s.offer.url));
 data.providers.forEach(p => addLink(p.name, 'provider', p.url));
 fs.writeFileSync(path.join(ROOT, 'links.json'), JSON.stringify(links, null, '\t') + '\n');
